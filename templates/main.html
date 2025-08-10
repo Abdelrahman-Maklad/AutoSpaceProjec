@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}">
+
+    <title>AutoSpace</title>
+</head>
+<body>
+    <button class = 'run-button'>
+        RUN
+    </button>
+    <div class="sessions-container">
+        <div class= 'cards-container running-sessions' style="background-color: chocolate;">Active Sessions</div>
+        <div class= 'cards-container finished-sessions' style="background-color: chartreuse;">Done Sessions</div>
+    </div>
+
+
+    <script>
+
+        // directly after opening the page we need to update it with running and done sessions
+        async function getAllSessions(){
+                const response = await fetch(`/sessions-all`)
+                const data = await response.json();
+                const finished_sessions = data.Done
+                const running_sessions = data.Running
+
+                // Object.keys(running_sessions).forEach(session_id => {
+                //     const runCardReload = document.createElement('div')
+                //     runCardReload.className = `running-session-${session_id}`
+                //     runCardReload.classList.add('tool-card')
+                //     runCardReload.innerHTML = `<div class="title">Session #${session_id}</div>
+                //     <div class="meta"><span class="session-status">${running_sessions[session_id].progress}</span></div>`
+                //     runningCardsContainer.appendChild(runCardReload)
+                // });
+                 
+                finished_sessions.forEach((session)=> {
+                const doneCardReload = document.createElement('div')
+                doneCardReload.className = `finished-session-${session}`
+                doneCardReload.classList.add('tool-card')
+                doneCardReload.innerHTML = `<div class="title">Session #${session}</div>
+                <div class="meta"><span class="session-status">DONE</span></div>`
+                finishedCardsContainer.appendChild(doneCardReload)
+                })
+
+
+            }
+
+
+        // function to run the tool and assigning done with request is back
+        async function runTool(session_id, runningCardsContainer, runCard, finishedCardsContainer, sessionProgressCounter, refreshButton){
+                const response = await fetch(`/session-run/${session_id}`)
+                const data = await response.json();
+                sessionProgressCounter.innerHTML = `DONE`
+                refreshButton.disabled = true
+                runningCardsContainer.removeChild(runCard)
+                runCard.innerHTML = `<div class="title">Session #${session_id}</div>
+                <div class="meta"><span class="session-status">DONE</span></div>`
+                finishedCardsContainer.appendChild(runCard)
+            }
+
+
+        // declaring the elements we will use
+        const runButton = document.querySelector(".run-button")
+        const runningCardsContainer= document.querySelector(".running-sessions")    
+        const finishedCardsContainer = document.querySelector(".finished-sessions")
+        
+
+        // load all sessions [finished and running] to see realtime update
+        getAllSessions(finishedCardsContainer)
+
+        function create_refresh_button(currentCard){
+            // creating refresh button that tracks the session progress
+            const currentRefreshButton = document.createElement('button')
+            currentRefreshButton.className = `refresh-button`
+            currentRefreshButton.dataset.sessionId = `${currentCard.id}`
+            currentRefreshButton.innerHTML = "REFRESH"
+            currentCard.appendChild(currentRefreshButton)
+            return currentRefreshButton
+        }
+
+        function createCard(CardsContainer, currentSessionId){
+            const currentRunCard = document.createElement('div')
+            currentRunCard.className = `session-${currentSessionId}`
+            currentRunCard.classList.add('tool-card')
+            currentRunCard.id = currentSessionId
+            currentRunCard.innerHTML = `<div class="title">Session #${currentSessionId}</div>`
+            CardsContainer.appendChild(currentRunCard)
+            return currentRunCard
+        }
+
+        // adding the functionality for the runButton
+        runButton.addEventListener('click', ()=>{
+            // creating a random number for session id
+            let session_id = Math.floor(100000 + Math.random() * 900000);
+            
+            // creating the session card and assigning the session id
+
+            const runCard = createCard(runningCardsContainer, session_id)
+            // runCard.className = `session-${session_id}`
+            // runCard.classList.add('tool-card')
+            // runCard.id = session_id
+            // runCard.innerHTML = `<div class="title">Session #${session_id}</div>`
+            // runningCardsContainer.appendChild(runCard)
+
+            // creating refresh button that tracks the session progress
+            const refreshButton = create_refresh_button(runCard)
+
+            const killButton = document.createElement('button')
+            killButton.className = `kill-button`
+            killButton.dataset.sessionId = `${session_id}`
+            killButton.innerHTML = "Kill"
+            runCard.appendChild(killButton)
+
+            // creating a placeholer for percentage progres
+            const progressCounter = document.createElement('span')
+            progressCounter.innerHTML = '0 %'
+            runCard.appendChild(progressCounter)
+
+            // after creating the card we send request to run tools
+            runTool(session_id, runningCardsContainer, runCard, finishedCardsContainer, progressCounter, refreshButton)
+
+            // adding event listener to refresh progress when needed   
+            refreshButton.addEventListener('click', async () => {
+                const response = await fetch(`/session-refresh/${session_id}`)
+                const data = await response.json()
+                progressCounter.textContent = `${data.progress}%`
+            })
+
+            killButton.addEventListener('click', ()=>{
+                card.remove()
+            })
+        })
+    </script>
+</body>
+</html>
